@@ -343,7 +343,7 @@ source {tcl_path(f"{scripts_dir_abspath}/vivado.tcl")}
         elif _is_wsl():
             win_dir_line = 'set WIN_DIR  "$env(USERPROFILE)/cgra4ml_vivado"'
         else:
-            win_dir_line = 'set WIN_DIR  [pwd]'
+            win_dir_line = 'set WIN_DIR  $SCRIPT_DIR'
 
         project_name = f'dsf_{board}'
         scripts_tcl = tcl_path(scripts_dir_abspath)
@@ -353,6 +353,8 @@ source {tcl_path(f"{scripts_dir_abspath}/vivado.tcl")}
 {win_dir_line}
 set WS_PATH    [file normalize "$WIN_DIR/ws_cgra4ml"]
 set XSA_PATH   [file normalize "$WIN_DIR/{project_name}/design_1_wrapper.xsa"]
+set SRC_DIR    [file normalize "$SCRIPT_DIR/../../deepsocflow/c"]
+set CFG_FW_H   [file normalize "$SCRIPT_DIR/config_fw.h"]
 
 source {scripts_tcl}/vitis_build.tcl
 ''')
