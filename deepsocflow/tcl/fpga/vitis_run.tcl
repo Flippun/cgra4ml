@@ -1,8 +1,13 @@
-setws [glob -nocomplain -types d ./ws_*]   ;# picks the latest; or paste exact path
+# Expected variables set by the caller (vitis_run_flow.tcl):
+#   WS_PATH  - Vitis workspace directory (Windows path)
+#   WBX_PATH - path to wbx.bin weights/biases/activations binary
+
+set APP cgra4ml_app
+
+setws $WS_PATH
 connect
 targets -set -filter {name =~ "Cortex-A53*#0"}
 rst -processor
-set APP my_app
-dow "[getws]/$APP/Debug/$APP.elf"
-dow -data "./wbx.bin" 0x20000000
+dow "$WS_PATH/$APP/Debug/$APP.elf"
+dow -data $WBX_PATH 0x20000000
 con

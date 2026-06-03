@@ -1,36 +1,36 @@
-# ---- paths ----
-set ROOT [file normalize "../../"]
-set XSA  [file normalize "./design_1_wrapper.xsa"]
-set INC1 [file normalize "./"]
-set INC2 [file normalize "$ROOT/deepsocflow/c"]
-set APP  my_app
-# unique workspace to dodge locks & name collisions
-set WS   [file normalize "./ws_[clock format [clock seconds] -format %Y%m%d_%H%M%S]"]
-setws $WS
+# Expected variables set by the caller (vitis_build_flow.tcl):
+#   XSA_PATH   - path to .xsa hardware handoff (Windows path)
+#   WS_PATH    - Vitis workspace directory (must be on Windows filesystem)
+#   SCRIPT_DIR - directory of the flow script (for locating WSL source/headers)
+
+set APP      cgra4ml_app
+set SRC_C    [file normalize "$SCRIPT_DIR/../../deepsocflow/c/xilinx_example.c"]
+set INC_WORK $SCRIPT_DIR
+set INC_C    [file normalize "$SCRIPT_DIR/../../deepsocflow/c"]
+
+setws $WS_PATH
 
 # ---- cleanup if reusing names (ignore errors) ----
 catch { app remove $APP }
 catch { domain remove a53_standalone }
 catch { platform remove plat }
 
-# ---- create/generate ----
-platform create -name plat -hw $XSA -proc psu_cortexa53_0 -os standalone
+# ---- create platform and app ----
+platform create -name plat -hw $XSA_PATH -proc psu_cortexa53_0 -os standalone
 platform generate
 domain create -name a53_standalone -os standalone -proc psu_cortexa53_0 -arch 64-bit
 app create -name $APP -platform plat -domain a53_standalone -template {Hello World} -lang C
 
-# ---- cfg ----
-app config -name $APP -add include-path $INC1
-app config -name $APP -add include-path $INC2
+# ---- configure compiler ----
+app config -name $APP -add include-path $INC_WORK
+app config -name $APP -add include-path $INC_C
 app config -name $APP -set compiler-optimization {Optimize most (-O3)}
 app config -name $APP -add libraries m
 
-# ---- replace source (local file ops; no tfile) ----
-set DSTH "$WS/$APP/src/helloworld.c"
-set SRC  [file normalize "$ROOT/deepsocflow/c/xilinx_example.c"]
-if {[file exists $DSTH]} { file delete -force $DSTH }
-file copy -force $SRC $DSTH
+# ---- replace hello world stub with cgra4ml entry point ----
+file delete -force "$WS_PATH/$APP/src/helloworld.c"
+file copy -force $SRC_C "$WS_PATH/$APP/src/xilinx_example.c"
 
 # ---- build ----
 app build -name $APP
-puts "ELF: $WS/$APP/Debug/$APP.elf"
+puts "ELF: $WS_PATH/$APP/Debug/$APP.elf"

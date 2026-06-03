@@ -273,25 +273,95 @@ set CONFIG_BASEADDR    0x{self.CONFIG_BASEADDR}
         print(f"\n\nSIMULATION TIME: {time.time()-start:.2f} seconds\n\n")
 
 
-    def export_vivado_tcl(self, board='zcu104', rtl_dir_abspath=None, scripts_dir_abspath=None, board_tcl_abspath=None):
+    def export_vivado_tcl(self, board='zcu104', rtl_dir_abspath=None, scripts_dir_abspath=None, board_tcl_abspath=None, win_project_dir=None):
 
         if rtl_dir_abspath is None:
-            rtl_dir_abspath = self.MODULE_DIR + '/rtl'
+            rtl_dir_abspath = '../../deepsocflow/rtl'
         if scripts_dir_abspath is None:
-            scripts_dir_abspath = self.MODULE_DIR + '/tcl/fpga'
+            scripts_dir_abspath = '../../deepsocflow/tcl/fpga'
         if board_tcl_abspath is None:
             board_tcl_abspath = f'{scripts_dir_abspath}/{board}.tcl'
-        
-        assert os.path.exists(board_tcl_abspath), f"Board script {board_tcl_abspath} does not exist."
+
         assert os.path.exists('./config_hw.tcl'), f"./config_hw.tcl does not exist."
 
-        with open('vivado_flow.tcl', 'w') as f:
-            f.write(f'''
-set PROJECT_NAME dsf_{board}
-set RTL_DIR      {rtl_dir_abspath}
-set CONFIG_DIR   .
+        def tcl_path(p):
+            if os.path.isabs(p) or (len(p) > 1 and p[1] == ':'):
+                return f'"{p}"'
+            return f'[file normalize "$SCRIPT_DIR/{p}"]'
 
-source config_hw.tcl
-source {board_tcl_abspath}
-source {scripts_dir_abspath}/vivado.tcl
+        # Vivado synthesis spawns child processes that cannot cd into WSL UNC paths.
+        # When running under WSL, the project directory must be on the Windows filesystem.
+        # Source files (RTL) can remain on WSL since only the main process reads them.
+        def _is_wsl():
+            try:
+                with open('/proc/version') as f:
+                    return 'microsoft' in f.read().lower()
+            except OSError:
+                return False
+
+        if win_project_dir is not None:
+            project_dir_expr = f'"{win_project_dir}"'
+        elif _is_wsl():
+            project_dir_expr = '"$env(USERPROFILE)/cgra4ml_vivado"'
+        else:
+            project_dir_expr = '[pwd]'
+
+        with open('vivado_flow.tcl', 'w') as f:
+            f.write(f'''set PROJECT_NAME dsf_{board}
+set SCRIPT_DIR   [file dirname [file normalize [info script]]]
+set RTL_DIR      {tcl_path(rtl_dir_abspath)}
+set CONFIG_DIR   $SCRIPT_DIR
+set PROJECT_DIR  {project_dir_expr}
+set PROJECT_PATH [file normalize "$PROJECT_DIR/$PROJECT_NAME"]
+
+source "$SCRIPT_DIR/config_hw.tcl"
+source {tcl_path(board_tcl_abspath)}
+source {tcl_path(f"{scripts_dir_abspath}/vivado.tcl")}
+''')
+
+    def export_vitis_tcl(self, board='zcu104', scripts_dir_abspath=None, win_project_dir=None):
+
+        if scripts_dir_abspath is None:
+            scripts_dir_abspath = '../../deepsocflow/tcl/fpga'
+
+        assert os.path.exists('./config_hw.tcl'), f"./config_hw.tcl does not exist."
+
+        def tcl_path(p):
+            if os.path.isabs(p) or (len(p) > 1 and p[1] == ':'):
+                return f'"{p}"'
+            return f'[file normalize "$SCRIPT_DIR/{p}"]'
+
+        def _is_wsl():
+            try:
+                with open('/proc/version') as f:
+                    return 'microsoft' in f.read().lower()
+            except OSError:
+                return False
+
+        if win_project_dir is not None:
+            win_dir_line = f'set WIN_DIR  "{win_project_dir}"'
+        elif _is_wsl():
+            win_dir_line = 'set WIN_DIR  "$env(USERPROFILE)/cgra4ml_vivado"'
+        else:
+            win_dir_line = 'set WIN_DIR  [pwd]'
+
+        project_name = f'dsf_{board}'
+        scripts_tcl = tcl_path(scripts_dir_abspath)
+
+        with open('vitis_build_flow.tcl', 'w') as f:
+            f.write(f'''set SCRIPT_DIR [file dirname [file normalize [info script]]]
+{win_dir_line}
+set WS_PATH    [file normalize "$WIN_DIR/ws_cgra4ml"]
+set XSA_PATH   [file normalize "$WIN_DIR/{project_name}/design_1_wrapper.xsa"]
+
+source {scripts_tcl}/vitis_build.tcl
+''')
+
+        with open('vitis_run_flow.tcl', 'w') as f:
+            f.write(f'''set SCRIPT_DIR [file dirname [file normalize [info script]]]
+{win_dir_line}
+set WS_PATH    [file normalize "$WIN_DIR/ws_cgra4ml"]
+set WBX_PATH   [file normalize "$SCRIPT_DIR/vectors/wbx.bin"]
+
+source {scripts_tcl}/vitis_run.tcl
 ''')

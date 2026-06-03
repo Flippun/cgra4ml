@@ -31,9 +31,9 @@ if {[catch {
   apply_bd_automation -rule xilinx.com:bd_rule:axi4 -config " Clk_master {$PS_CLK (150 MHz)} Clk_slave {Auto} Clk_xbar {Auto} Master {/axi_cgra4ml_0/m_axi_weights} Slave $PS_S_AXI_WEIGHTS ddr_seg {Auto} intc_ip {New AXI Interconnect} master_apm {0}"  [get_bd_intf_pins $PS_S_AXI_WEIGHTS]
 }
 
-generate_target all [get_files ./${PROJECT_NAME}/${PROJECT_NAME}.srcs/sources_1/bd/design_1/design_1.bd]
-make_wrapper -files [get_files ./${PROJECT_NAME}/${PROJECT_NAME}.srcs/sources_1/bd/design_1/design_1.bd] -top
-add_files -norecurse ./${PROJECT_NAME}/${PROJECT_NAME}.srcs/sources_1/bd/design_1/hdl/design_1_wrapper.v
+generate_target all [get_files ${PROJECT_PATH}/${PROJECT_NAME}.srcs/sources_1/bd/design_1/design_1.bd]
+make_wrapper -files [get_files ${PROJECT_PATH}/${PROJECT_NAME}.srcs/sources_1/bd/design_1/design_1.bd] -top
+add_files -norecurse ${PROJECT_PATH}/${PROJECT_NAME}.gen/sources_1/bd/design_1/hdl/design_1_wrapper.v
 set_property top design_1_wrapper [current_fileset]
 update_compile_order -fileset sources_1
 
@@ -51,16 +51,16 @@ reset_run impl_1
 reset_run synth_1
 launch_runs impl_1 -to_step write_bitstream -jobs 24
 wait_on_run -timeout 360 impl_1
-write_hw_platform -fixed -include_bit -force -file $PROJECT_NAME/design_1_wrapper.xsa
+write_hw_platform -fixed -include_bit -force -file ${PROJECT_PATH}/design_1_wrapper.xsa
 
 # Reports
 open_run impl_1
-if {![file exists $PROJECT_NAME/reports]} {exec mkdir $PROJECT_NAME/reports}
-report_timing_summary -delay_type min_max -report_unconstrained -check_timing_verbose -max_paths 100 -input_pins -routable_nets -name timing_1 -file $PROJECT_NAME/reports/${PROJECT_NAME}_${BOARD}_${FREQ}_timing_report.txt
-report_utilization -file $PROJECT_NAME/reports/${PROJECT_NAME}_${BOARD}_${FREQ}_utilization_report.txt -name utilization_1
-report_power -file $PROJECT_NAME/reports/${PROJECT_NAME}_${BOARD}_${FREQ}_power_1.txt -name {power_1}
-report_drc -name drc_1 -file $PROJECT_NAME/reports/${PROJECT_NAME}_${BOARD}_${FREQ}_drc_1.txt -ruledecks {default opt_checks placer_checks router_checks bitstream_checks incr_eco_checks eco_checks abs_checks}
+file mkdir ${PROJECT_PATH}/reports
+report_timing_summary -delay_type min_max -report_unconstrained -check_timing_verbose -max_paths 100 -input_pins -routable_nets -name timing_1 -file ${PROJECT_PATH}/reports/${PROJECT_NAME}_${BOARD}_${FREQ}_timing_report.txt
+report_utilization -file ${PROJECT_PATH}/reports/${PROJECT_NAME}_${BOARD}_${FREQ}_utilization_report.txt -name utilization_1
+report_power -file ${PROJECT_PATH}/reports/${PROJECT_NAME}_${BOARD}_${FREQ}_power_1.txt -name {power_1}
+report_drc -name drc_1 -file ${PROJECT_PATH}/reports/${PROJECT_NAME}_${BOARD}_${FREQ}_drc_1.txt -ruledecks {default opt_checks placer_checks router_checks bitstream_checks incr_eco_checks eco_checks abs_checks}
 
-exec mkdir -p $PROJECT_NAME/output
-exec cp "$PROJECT_NAME/$PROJECT_NAME.gen/sources_1/bd/design_1/hw_handoff/design_1.hwh" $PROJECT_NAME/output/
-exec cp "$PROJECT_NAME/$PROJECT_NAME.runs/impl_1/design_1_wrapper.bit" $PROJECT_NAME/output/design_1.bit
+file mkdir ${PROJECT_PATH}/output
+file copy -force "${PROJECT_PATH}/${PROJECT_NAME}.gen/sources_1/bd/design_1/hw_handoff/design_1.hwh" ${PROJECT_PATH}/output/
+file copy -force "${PROJECT_PATH}/${PROJECT_NAME}.runs/impl_1/design_1_wrapper.bit" ${PROJECT_PATH}/output/design_1.bit
